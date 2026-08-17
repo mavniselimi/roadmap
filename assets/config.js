@@ -10,6 +10,6 @@
 // That is an accepted trade-off for this small private project.
 
 window.ROADMAP_CONFIG = {
-  supabaseUrl: "",
-  supabaseAnonKey: ""
+  supabaseUrl: "https://oiecqoyurmqgddhzdkwp.supabase.co",
+  supabaseAnonKey: "sb_publishable_R2lWcmboLDs4LRPyPwE3Cw_gc5qrZU5"
 };
