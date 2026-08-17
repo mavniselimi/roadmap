@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Roadmap DAG Viewer — 386 Gereksinim</title>
+  <meta name="description" content="386 maddelik roadmap DAG görselleştiricisi" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <div class="eyebrow">NESTING ROADMAP</div>
+      <h1>Roadmap DAG Viewer</h1>
+      <p id="subtitle">Veri yükleniyor…</p>
+    </div>
+    <div class="top-actions">
+      <button id="connBadge" class="conn-badge" type="button" data-state="unconfigured" title="Realtime bağlantı durumu — tıklayınca yeniden eşitler">Offline</button>
+      <button id="criticalBtn" class="btn primary" disabled>Kritik yolu göster</button>
+      <button id="resetBtn" class="btn" disabled>Görünümü sıfırla</button>
+    </div>
+  </header>
+
+  <section id="stats" class="stats" aria-label="Grafik özeti"></section>
+
+  <section id="progressSummary" class="progress-summary hidden" aria-label="Takım ilerleme özeti">
+    <div class="ps-top">
+      <div class="ps-counts">
+        <span class="ps-chip"><b id="psTotal">–</b> Total</span>
+        <span class="ps-chip" data-progress="done"><b id="psDone">–</b> Done</span>
+        <span class="ps-chip" data-progress="in_progress"><b id="psInProgress">–</b> In Progress</span>
+        <span class="ps-chip" data-progress="blocked"><b id="psBlocked">–</b> Blocked</span>
+        <span class="ps-chip" data-progress="todo"><b id="psTodo">–</b> Todo</span>
+      </div>
+      <div class="ps-completion">Completion: <b id="psPct">–</b></div>
+    </div>
+    <div class="ps-bar" aria-hidden="true">
+      <div class="ps-bar-seg" id="psBarDone" data-progress="done"></div>
+      <div class="ps-bar-seg" id="psBarInProgress" data-progress="in_progress"></div>
+      <div class="ps-bar-seg" id="psBarBlocked" data-progress="blocked"></div>
+    </div>
+    <div id="psModeNote" class="ps-note hidden"></div>
+  </section>
+  <section id="disciplineBanner" class="discipline-banner hidden" aria-label="Disiplin renk özeti"></section>
+
+  <section id="loadError" class="load-error hidden">
+    <h2>JSON dosyaları otomatik yüklenemedi</h2>
+    <p>Bu genelde <code>index.html</code> dosyasını doğrudan <code>file://</code> ile açınca tarayıcının JSON fetch'ini engellemesinden olur.</p>
+    <p>En temiz çözüm: klasörde <code>python3 -m http.server 8000</code> çalıştırıp <code>http://localhost:8000</code> adresini aç.</p>
+    <label class="file-picker">Alternatif: iki JSON dosyasını elle seç
+      <input id="manualFiles" type="file" accept="application/json,.json" multiple />
+    </label>
+    <p id="manualStatus" class="muted"></p>
+  </section>
+
+  <main id="app" class="app hidden">
+    <nav class="tabs" aria-label="Görünüm seçimi">
+      <button class="tab active" data-view="graph">DAG</button>
+      <button class="tab" data-view="table">386 madde</button>
+      <button class="tab" data-view="paths">Tüm path'ler</button>
+    </nav>
+
+    <section class="toolbar">
+      <label class="search-wrap">
+        <span>Arama</span>
+        <input id="searchInput" type="search" placeholder="N8-216 veya complexity…" autocomplete="off" />
+      </label>
+      <label>
+        <span>Durum</span>
+        <select id="statusFilter">
+          <option value="all">Tümü</option>
+          <option value="✅">✅ Tamam</option>
+          <option value="🟡">🟡 Kısmi</option>
+          <option value="❌">❌ Açık</option>
+        </select>
+      </label>
+      <label>
+        <span>Priority</span>
+        <select id="priorityFilter">
+          <option value="all">Tümü</option>
+          <option value="P0">P0</option>
+          <option value="P1">P1</option>
+          <option value="P2">P2</option>
+          <option value="P3">P3</option>
+        </select>
+      </label>
+      <label>
+        <span>Katman</span>
+        <select id="layerFilter"><option value="all">0–16</option></select>
+      </label>
+      <label>
+        <span>Progress</span>
+        <select id="progressFilter">
+          <option value="all">Tümü</option>
+          <option value="todo">Todo</option>
+          <option value="in_progress">In Progress</option>
+          <option value="blocked">Blocked</option>
+          <option value="done">Done</option>
+        </select>
+      </label>
+      <label id="edgeModeWrap">
+        <span>Edge</span>
+        <select id="edgeMode">
+          <option value="all">Tümü</option>
+          <option value="focus">Sadece odak</option>
+          <option value="off">Kapalı</option>
+        </select>
+      </label>
+      <label class="name-wrap">
+        <span>Your name</span>
+        <input id="displayNameInput" type="text" maxlength="40" placeholder="Anonymous" autocomplete="off" />
+      </label>
+      <div class="filter-result" id="filterResult"></div>
+    </section>
+
+    <section id="graphView" class="view active">
+      <div class="graph-layout">
+        <div id="graphViewport" class="graph-viewport" tabindex="0" aria-label="DAG görselleştirmesi">
+          <div id="graphCanvas" class="graph-canvas">
+            <svg id="edgesSvg" class="edges-svg" aria-hidden="true"></svg>
+            <div id="nodesLayer" class="nodes-layer"></div>
+          </div>
+        </div>
+        <aside id="inspector" class="inspector">
+          <div class="empty-inspector">
+            <h2>Bir node seç</h2>
+            <p>Node'a tıklayınca ön koşulları, açtığı işler, path sayıları ve upstream/downstream zinciri burada görünür. Renk tonu BIL/MAK ağırlığını gösterir.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="tableView" class="view">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Başlık</th><th>P</th><th>D</th><th>Progress</th><th>Kat</th><th>Kaldıraç</th><th>BIL</th><th>MAK</th><th>Sahip</th><th>Ön koşullar</th><th>Açtığı</th></tr>
+          </thead>
+          <tbody id="nodesTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="pathsView" class="view">
+      <div class="paths-controls">
+        <label>
+          <span>Path kümesi</span>
+          <select id="pathType">
+            <option value="maximal">Root → leaf tam path'ler</option>
+            <option value="all">Tüm yönlü path'ler (≥2 node)</option>
+          </select>
+        </label>
+        <label class="search-wrap grow">
+          <span>Path içinde ara</span>
+          <input id="pathSearch" type="search" placeholder="ID veya başlık; örn. N8-262" autocomplete="off" />
+        </label>
+        <label>
+          <span>Sıralama</span>
+          <select id="pathSort">
+            <option value="length-desc">Uzun → kısa</option>
+            <option value="length-asc">Kısa → uzun</option>
+            <option value="source">JSON sırası</option>
+          </select>
+        </label>
+      </div>
+      <div class="paths-summary" id="pathsSummary"></div>
+      <div id="pathsList" class="paths-list"></div>
+      <div class="pagination">
+        <button id="prevPage" class="btn">← Önceki</button>
+        <span id="pageInfo"></span>
+        <button id="nextPage" class="btn">Sonraki →</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="toasts" aria-live="polite"></div>
+
+  <!-- Collaborative board (optional online layer).
+       supabase-js comes from a CDN; if it fails to load, the static
+       viewer keeps working and the board shows "Offline".
+       assets/config.js may only ever contain the PUBLIC anon key —
+       NEVER the service_role key. -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/config.js"></script>
+  <script src="assets/progress-store.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
